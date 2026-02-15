@@ -11,10 +11,16 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from monitor_runtime.alerts import build_alert_callback
-from monitor_runtime.cli import build_parser
-from monitor_runtime.deps import check_dependencies
-from monitor_runtime.recording import RunRecorder
+try:
+    from .monitor_runtime.alerts import build_alert_callback
+    from .monitor_runtime.cli import build_parser
+    from .monitor_runtime.deps import check_dependencies
+    from .monitor_runtime.recording import RunRecorder
+except ImportError:
+    from monitor_runtime.alerts import build_alert_callback
+    from monitor_runtime.cli import build_parser
+    from monitor_runtime.deps import check_dependencies
+    from monitor_runtime.recording import RunRecorder
 
 
 def _build_report_path(args, recorder: RunRecorder) -> str:
@@ -24,7 +30,10 @@ def _build_report_path(args, recorder: RunRecorder) -> str:
 
 
 def run_manual(args, recorder: RunRecorder):
-    from realtime_monitor import RealTimeScreenShareMonitor
+    try:
+        from .realtime_monitor import RealTimeScreenShareMonitor
+    except ImportError:
+        from realtime_monitor import RealTimeScreenShareMonitor
 
     use_ner = True if args.ensemble_all else args.use_ner
     enable_bert = True if args.ensemble_all else (not args.disable_bert_enrichment)
@@ -65,7 +74,10 @@ def run_manual(args, recorder: RunRecorder):
 
 
 def run_auto(args, recorder: RunRecorder):
-    from platform_integration import AutoScreenShareMonitor
+    try:
+        from .platform_integration import AutoScreenShareMonitor
+    except ImportError:
+        from platform_integration import AutoScreenShareMonitor
 
     use_ner = True if args.ensemble_all else args.use_ner
     enable_bert = True if args.ensemble_all else (not args.disable_bert_enrichment)

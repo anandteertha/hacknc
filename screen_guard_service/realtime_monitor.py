@@ -76,7 +76,7 @@ def _print_readable_alert(detections: List, title_prefix: str = "ALERT"):
         sev = (getattr(d, "severity", "medium") or "medium").lower()
         grouped.setdefault(sev, []).append(d)
     total = len(detections)
-    print(f"\n\n🚨 {title_prefix} {datetime.now().strftime('%H:%M:%S')} | {total} sensitive item(s)")
+    print(f"\n\n[ALERT] {title_prefix} {datetime.now().strftime('%H:%M:%S')} | {total} sensitive item(s)")
     for sev in ["critical", "high", "medium", "low"]:
         items = grouped.get(sev, [])
         if not items:
@@ -202,10 +202,10 @@ class RealTimeScreenShareMonitor:
         self.logger = self._build_logger()
         
         # Initialize scanner
-        print(f"🔧 Initializing monitor...")
-        print(f"   Scan interval: {scan_interval}s")
-        print(f"   ML Scanner: {'Enabled' if use_ml else 'Disabled'}")
-        print(f"   GPU: {'Enabled' if use_gpu else 'Disabled'}")
+        print(f"[*] Initializing monitor...")
+        print(f"    Scan interval: {scan_interval}s")
+        print(f"    ML Scanner: {'Enabled' if use_ml else 'Disabled'}")
+        print(f"    GPU: {'Enabled' if use_gpu else 'Disabled'}")
         
         if use_ml and FIXED_ML_AVAILABLE:
             self.scanner = FixedMLScanner(
@@ -217,7 +217,8 @@ class RealTimeScreenShareMonitor:
         elif use_ml and MODERN_ML_AVAILABLE:
             self.scanner = ModernMLScanner(
                 use_gpu=use_gpu,
-                model_size='medium'  # Balance speed/accuracy
+                model_size='medium',  # Balance speed/accuracy
+                force_cpu=not use_gpu
             )
             self.scanner_type = 'modern_ml'
         else:
@@ -239,11 +240,12 @@ class RealTimeScreenShareMonitor:
             try:
                 self.secondary_scanner = ModernMLScanner(
                     use_gpu=use_gpu,
-                    model_size='small'
+                    model_size='small',
+                    force_cpu=not use_gpu
                 )
-                print("   ✓ BERT enrichment enabled (ModernMLScanner)")
+                print("    [+] BERT enrichment enabled (ModernMLScanner)")
             except Exception as e:
-                print(f"   ⚠️  BERT enrichment disabled: {e}")
+                print(f"    [!] BERT enrichment disabled: {e}")
                 self.secondary_scanner = None
 
         if self.alert_callback is None:
@@ -275,7 +277,7 @@ class RealTimeScreenShareMonitor:
             'suppressed_duplicates': 0
         }
         
-        print("✅ Monitor initialized!")
+        print("[OK] Monitor initialized!")
         self._log_event("monitor_initialized", {
             "scanner_type": self.scanner_type,
             "secondary_scanner": self.secondary_scanner is not None,

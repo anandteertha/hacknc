@@ -45,6 +45,12 @@ except ImportError:
     SPACY_AVAILABLE = False
     print("⚠️  Spacy not available. Install: pip install spacy")
 
+try:
+    from gpu_utils import get_device_string, get_torch_device_id, log_gpu_status
+    GPU_UTILS_AVAILABLE = True
+except ImportError:
+    GPU_UTILS_AVAILABLE = False
+
 
 @dataclass
 class MLDetection:
@@ -74,22 +80,35 @@ class ModernMLScanner:
     def __init__(self, 
                  use_gpu: bool = True,
                  model_size: str = 'medium',  # 'small', 'medium', 'large'
-                 languages: List[str] = ['en']):
+                 languages: List[str] = ['en'],
+                 force_cpu: bool = False):
         """
-        Initialize the modern scanner
+        Initialize the modern scanner with GPU support
         
         Args:
             use_gpu: Use GPU acceleration if available
             model_size: Model size for speed/accuracy tradeoff
             languages: Languages to detect (default: English)
+            force_cpu: Force CPU-only mode
         """
-        self.device = 'cuda' if use_gpu and torch.cuda.is_available() else 'cpu'
+        if force_cpu:
+            self.device = 'cpu'
+        elif TRANSFORMERS_AVAILABLE:
+            self.device = get_device_string(use_gpu=use_gpu, force_cpu=force_cpu)
+        else:
+            self.device = 'cpu'
+        
+        self.device_id = get_torch_device_id(self.device) if TRANSFORMERS_AVAILABLE else -1
         self.model_size = model_size
         self.languages = languages
         
-        print(f"🚀 Initializing Modern ML Scanner...")
-        print(f"   Device: {self.device}")
-        print(f"   Model Size: {model_size}")
+        print(f"[*] Initializing Modern ML Scanner...")
+        print(f"    Device: {self.device.upper()}")
+        print(f"    Model Size: {model_size}")
+        
+        # Register GPU status if utils available
+        if GPU_UTILS_AVAILABLE:
+            log_gpu_status(use_gpu=use_gpu, force_cpu=force_cpu)
         
         # Initialize OCR
         self._init_ocr()
@@ -100,25 +119,25 @@ class ModernMLScanner:
         # Initialize regex patterns (fallback)
         self._init_regex_patterns()
         
-        print("✅ Scanner initialized!")
+        print("[OK] Scanner initialized!")
     
     def _init_ocr(self):
         """Initialize OCR engine"""
         if EASYOCR_AVAILABLE:
-            print("   Loading EasyOCR...")
+            print("    Loading EasyOCR...")
             self.ocr_reader = easyocr.Reader(
                 self.languages,
                 gpu=self.device == 'cuda',
                 verbose=False
             )
             self.ocr_method = 'easyocr'
-            print("   ✓ EasyOCR loaded")
+            print("    [+] EasyOCR loaded")
         else:
             # Fallback to pytesseract
             import pytesseract
             self.ocr_reader = None
             self.ocr_method = 'tesseract'
-            print("   ✓ Using Tesseract (fallback)")
+            print("    [+] Using Tesseract (fallback)")
     
     def _init_nlp_models(self):
         """Initialize NLP models for NER and classification"""
@@ -126,36 +145,36 @@ class ModernMLScanner:
         self.pii_detector = None
         
         if not TRANSFORMERS_AVAILABLE:
-            print("   ⚠️  Transformers not available, using regex only")
+            print("    [!] Transformers not available, using regex only")
             return
         
         try:
-            print("   Loading NER model...")
+            print("    Loading NER model...")
             # Load pre-trained NER model for PII detection
             self.ner_model = pipeline(
                 "ner",
                 model="dslim/bert-base-NER",  # Fast and accurate
-                device=0 if self.device == 'cuda' else -1,
+                device=self.device_id,
                 aggregation_strategy="simple"
             )
-            print("   ✓ NER model loaded")
+            print("    [+] NER model loaded")
             
             # Load PII-specific model if available
             try:
-                print("   Loading PII detection model...")
+                print("    Loading PII detection model...")
                 self.pii_detector = pipeline(
                     "token-classification",
                     model="lakshyakh93/deberta_finetuned_pii",
-                    device=0 if self.device == 'cuda' else -1,
+                    device=self.device_id,
                     aggregation_strategy="simple"
                 )
-                print("   ✓ PII detector loaded")
+                print("    [+] PII detector loaded")
             except:
-                print("   ⚠️  PII detector not available (using NER only)")
+                print("    [!] PII detector not available (using NER only)")
                 self.pii_detector = None
             
         except Exception as e:
-            print(f"   ⚠️  Could not load NLP models: {e}")
+            print(f"    [!] Could not load NLP models: {e}")
             self.ner_model = None
             self.pii_detector = None
     

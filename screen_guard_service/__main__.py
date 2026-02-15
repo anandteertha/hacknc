@@ -1,8 +1,13 @@
 """
-Single-command service launcher.
+Single-command service launcher with GPU and HF_TOKEN support.
 
 Run:
   python3 -m screen_guard_service
+
+Environment Setup (.env file):
+  HF_TOKEN=your_huggingface_token
+  MONITOR_CPU_ONLY=false  (set to true to force CPU-only)
+  CUDA_VISIBLE_DEVICES=0  (optional: specify which GPU to use)
 """
 
 from __future__ import annotations
@@ -11,7 +16,15 @@ import os
 import sys
 from pathlib import Path
 
-from .service_config import load_runtime_env
+# Ensure current directory is in path for local imports
+base_dir = Path(__file__).resolve().parent
+if str(base_dir) not in sys.path:
+    sys.path.insert(0, str(base_dir))
+
+try:
+    from .service_config import load_runtime_env, setup_environment
+except ImportError:
+    from service_config import load_runtime_env, setup_environment
 
 
 def _truthy(value: str) -> bool:
@@ -48,7 +61,13 @@ def main() -> None:
     base_dir = Path(__file__).resolve().parent
     os.chdir(base_dir)
 
+    # Load environment variables from .env file FIRST
+    # This ensures HF_TOKEN is available before any module imports
     env = load_runtime_env(base_dir)
+    
+    # Set up OS environment (HF_TOKEN, GPU settings, etc.)
+    setup_environment(env)
+    
     argv = _build_argv(env)
 
     # Preserve explicit CLI overrides if provided after module invocation.
@@ -57,7 +76,10 @@ def main() -> None:
         argv.extend(sys.argv[1:])
 
     sys.argv = argv
-    from run_monitor import main as run_main
+    try:
+        from .run_monitor import main as run_main
+    except ImportError:
+        from run_monitor import main as run_main
     run_main()
 
 
